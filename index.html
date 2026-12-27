@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaperTrade India — EMA Coiling Desk</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #4b5563;
+      --border: #d1d5db;
+      --green: #0f766e;
+      --green-bg: #ccfbf1;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
+      --blue: #1d4ed8;
+      --blue-bg: #dbeafe;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1.45;
+    }
+    header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .brand h1 { margin: 0; font-size: 26px; letter-spacing: -0.3px; }
+    .brand p { margin: 2px 0 0; font-size: 15px; color: #cbd5e1; }
+    .status-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+    }
+    .pill.ok { background: #064e3b; color: #a7f3d0; border-color: #059669; }
+    .pill.warn { background: #78350f; color: #fde68a; border-color: #d97706; }
+
+    nav.tabs {
+      background: #ffffff;
+      border-bottom: 2px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    nav.tabs button {
+      background: none;
+      border: none;
+      border-bottom: 4px solid transparent;
+      padding: 16px 22px;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    nav.tabs button.active {
+      color: var(--blue);
+      border-bottom-color: var(--blue);
+    }
+
+    main { max-width: 1360px; margin: 24px auto; padding: 0 20px 100px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .btn {
+      padding: 12px 20px;
+      font-size: 17px;
+      font-weight: 700;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    input.search {
+      padding: 12px 16px;
+      font-size: 18px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      min-width: 280px;
+    }
+
+    /* Scanner Layout */
+    .scanner-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .scanner-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .stock-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .stock-card {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .stock-card.viewing { border-color: var(--blue); background: #f8fbff; }
+    .stock-card.selected { border-color: var(--green); background: #f0fdfa; }
+    .stock-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .ticker { font-size: 22px; font-weight: 800; }
+    .price { font-size: 21px; font-weight: 800; }
+    .sub { font-size: 14px; color: var(--muted); margin: 4px 0 10px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .badge.green { background: var(--green-bg); color: var(--green); }
+    .badge.red { background: var(--red-bg); color: var(--red); }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); }
+    .badge.blue { background: var(--blue-bg); color: var(--blue); }
+
+    canvas#chartCanvas {
+      width: 100%;
+      height: 360px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      display: block;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 12px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; }
+
+    /* Portfolio Table */
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-box { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .stat-box .label { font-size: 15px; color: var(--muted); font-weight: 600; }
+    .stat-box .val { font-size: 28px; font-weight: 800; margin-top: 4px; }
+
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }
+    th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 17px; }
+    th { background: #f8fafc; font-size: 15px; text-transform: uppercase; color: var(--muted); }
+    .pos { color: var(--green); font-weight: 800; }
+    .neg { color: var(--red); font-weight: 800; }
+
+    /* Sector Breadth */
+    .sector-row {
+      display: grid;
+      grid-template-columns: 240px 1fr 90px;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .sector-row:hover { border-color: var(--blue); }
+    .bar-bg { background: #e5e7eb; height: 28px; border-radius: 8px; overflow: hidden; }
+    .bar-fill {
+      background: #2f855a;
+      height: 100%;
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      padding-left: 10px;
+    }
+
+    /* Sticky Buy Bar */
+    .buy-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 24px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 50;
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.2);
+    }
+    .buy-bar.show { display: flex; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>PaperTrade India — EMA Coiling Desk</h1>
+    <p>₹1,00,000 Auto-Buy per Stock • Initial 5% SL → Trailing EMA 100 SL on Breakout</p>
+  </div>
+  <div class="status-bar">
+    <span id="priceStatus" class="pill warn">Prices: Demo Data</span>
+    <span id="syncStatus" class="pill warn">Sync: Local Mode</span>
+    <button class="btn btn-outline" style="padding:8px 14px;font-size:15px;" onclick="loadLivePrices()">Refresh Prices</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="active" onclick="switchTab('scanner', this)">1. EMA Coiling Stocks</button>
+  <button onclick="switchTab('portfolio', this)">2. My Paper Portfolio (<span id="openCount">0</span>)</button>
+  <button onclick="switchTab('sectors', this)">3. Sector Breadth</button>
+</nav>
+
+<main>
+  <!-- TAB 1: SCANNER -->
+  <section id="tab-scanner" class="tab-panel active">
+    <div class="toolbar">
+      <div>
+        <h2 style="margin:0;">EMA Coiling Watchlist</h2>
+        <span style="color:var(--muted);font-size:16px;">Click a stock to view its chart. Click <b>Select</b> to add ₹1 Lakh worth of shares.</span>
+      </div>
+      <input id="searchInput" class="search" type="text" placeholder="Search ticker or sector..." oninput="renderWatchlist()" />
+    </div>
+
+    <div class="scanner-grid">
+      <div id="watchlistContainer" class="stock-list"></div>
+
+      <div class="card" style="position:sticky;top:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <div id="chartTitle" style="font-size:26px;font-weight:800;">HAL</div>
+            <div id="chartSub" style="color:var(--muted);font-size:16px;">Defence • EMA Coil</div>
+          </div>
+          <div style="text-align:right;">
+            <div id="chartLtp" style="font-size:26px;font-weight:800;">₹4,250.00</div>
+            <div id="chartQtyInfo" style="color:var(--green);font-weight:700;font-size:15px;">₹1L = 23 shares</div>
+          </div>
+        </div>
+        <canvas id="chartCanvas" width="600" height="360"></canvas>
+        <div class="legend">
+          <span><i class="dot" style="background:#111827"></i>Price</span>
+          <span><i class="dot" style="background:#2563eb"></i>EMA 20</span>
+          <span><i class="dot" style="background:#d97706"></i>EMA 50</span>
+          <span><i class="dot" style="background:#7c3aed"></i>EMA 100 (Trail SL)</span>
+          <span><i class="dot" style="background:#dc2626"></i>Initial 5% SL</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: PORTFOLIO -->
+  <section id="tab-portfolio" class="tab-panel">
+    <div class="toolbar">
+      <h2 style="margin:0;">My Paper Portfolio</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-green" onclick="run11AmCheck()">Check 11 AM Stop Losses & Sync</button>
+        <button class="btn btn-primary" onclick="simulateNextDay()">Simulate +1 Day (Demo)</button>
+      </div>
+    </div>
+
+    <div class="summary-row">
+      <div class="stat-box"><div class="label">Total Invested</div><div id="sumInvested" class="val">₹0</div></div>
+      <div class="stat-box"><div class="label">Current Value</div><div id="sumCurrent" class="val">₹0</div></div>
+      <div class="stat-box"><div class="label">Total P&L</div><div id="sumPnl" class="val">₹0 (0.0%)</div></div>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Stock</th>
+            <th>Qty</th>
+            <th>Buy Price</th>
+            <th>Current LTP</th>
+            <th>Stop Loss (Mode)</th>
+            <th>Return (₹ / %)</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="portfolioBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: SECTORS -->
+  <section id="tab-sectors" class="tab-panel">
+    <div class="toolbar">
+      <div>
+        <h2 style="margin:0;">Sector Breadth</h2>
+        <span style="color:var(--muted);font-size:16px;">Click any sector to filter its stocks in the watchlist.</span>
+      </div>
+    </div>
+    <div id="sectorList"></div>
+  </section>
+</main>
+
+<!-- STICKY BUY BAR -->
+<div id="buyBar" class="buy-bar">
+  <div style="font-size:20px;font-weight:700;">
+    Selected: <span id="selCount">0</span> stocks (<span id="selTotal">₹0</span> total)
+  </div>
+  <div style="display:flex;gap:12px;">
+    <button class="btn btn-outline" onclick="clearSelection()">Clear</button>
+    <button class="btn btn-green" onclick="buySelectedStocks()">Buy ₹1 Lakh Each Now</button>
+  </div>
+</div>
+
+<script>
+  // =========================================================================
+  // 1. PASTE YOUR SUPABASE CREDENTIALS HERE
+  // =========================================================================
+  const SUPABASE_URL = 'https://ppeuttpnmcfcfodluwbk.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_FIKh9X7nGDIDQG1P9HJTeQ_lBBD4ZPt';
+
+  let db = null;
+  const hasSupabase = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('YOUR_PROJECT_ID');
+  if (hasSupabase && window.supabase) {
+    try {
+      db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      document.getElementById('syncStatus').textContent = 'Sync: Supabase Cloud';
+      document.getElementById('syncStatus').className = 'pill ok';
+    } catch (e) { console.error(e); }
+  }
+
+  // =========================================================================
+  // 2. DEMO STOCK DATA (Overridden automatically when ./prices.json is live)
+  // =========================================================================
+  let stocks = [
+    { ticker: 'HAL.NS', name: 'Hindustan Aeronautics', sector: 'Defence', ltp: 4280, chg_pct: 1.8, ema20: 4210, ema50: 4160, ema100: 4090, ema200: 3980, coil_spread_pct: 2.1 },
+    { ticker: 'BEL.NS', name: 'Bharat Electronics', sector: 'Defence', ltp: 298, chg_pct: 1.4, ema20: 292, ema50: 288, ema100: 282, ema200: 274, coil_spread_pct: 2.4 },
+    { ticker: 'DIVISLAB.NS', name: "Divi's Laboratories", sector: 'Pharma - API', ltp: 5840, chg_pct: 2.1, ema20: 5720, ema50: 5650, ema100: 5540, ema200: 5310, coil_spread_pct: 2.6 },
+    { ticker: 'DIXON.NS', name: 'Dixon Technologies', sector: 'EMS - Electronics', ltp: 14950, chg_pct: 2.9, ema20: 14600, ema50: 14350, ema100: 13900, ema200: 13200, coil_spread_pct: 2.8 },
+    { ticker: 'KAYNES.NS', name: 'Kaynes Technology', sector: 'EMS - Electronics', ltp: 5420, chg_pct: 1.5, ema20: 5310, ema50: 5240, ema100: 5120, ema200: 4950, coil_spread_pct: 2.9 },
+    { ticker: 'TITAN.NS', name: 'Titan Company', sector: 'Jewellery', ltp: 3420, chg_pct: 0.9, ema20: 3380, ema50: 3340, ema100: 3290, ema200: 3240, coil_spread_pct: 2.5 },
+    { ticker: 'KALYANKJIL.NS', name: 'Kalyan Jewellers', sector: 'Jewellery', ltp: 685, chg_pct: 2.2, ema20: 670, ema50: 658, ema100: 640, ema200: 610, coil_spread_pct: 3.1 },
+    { ticker: 'LALPATHLAB.NS', name: 'Dr Lal PathLabs', sector: 'Diagnostics', ltp: 3120, chg_pct: 1.1, ema20: 3080, ema50: 3040, ema100: 2990, ema200: 2910, coil_spread_pct: 2.2 },
+    { ticker: 'SCHAEFFLER.NS', name: 'Schaeffler India', sector: 'Bearings', ltp: 3890, chg_pct: 0.7, ema20: 3840, ema50: 3810, ema100: 3760, ema200: 3690, coil_spread_pct: 2.0 },
+    { ticker: 'POLYCAB.NS', name: 'Polycab India', sector: 'Wires & Cables', ltp: 6780, chg_pct: 1.9, ema20: 6690, ema50: 6580, ema100: 6420, ema200: 6180, coil_spread_pct: 2.7 },
+    { ticker: 'TRENT.NS', name: 'Trent Ltd', sector: 'Retail Chains', ltp: 6920, chg_pct: 2.4, ema20: 6810, ema50: 6720, ema100: 6550, ema200: 6250, coil_spread_pct: 3.0 },
+    { ticker: 'INDHOTEL.NS', name: 'Indian Hotels', sector: 'Hospitality', ltp: 745, chg_pct: 1.3, ema20: 732, ema50: 720, ema100: 702, ema200: 675, coil_spread_pct: 2.6 }
+  ];
+
+  let selectedTickers = new Set();
+  let activeTicker = stocks[0].ticker;
+  let portfolio = [];
+
+  // =========================================================================
+  // 3. LOAD LIVE ./prices.json & PORTFOLIO
+  // =========================================================================
+  async function loadLivePrices() {
+    try {
+      const res = await fetch('./prices.json?t=' + Date.now());
+      if (!res.ok) throw new Error('No live prices.json yet');
+      const data = await res.json();
+      if (data && data.stocks) {
+        const liveList = Object.entries(data.stocks).map(([ticker, m]) => ({
+          ticker,
+          name: ticker.replace('.NS', ''),
+          sector: 'NSE',
+          ...m
+        }));
+        liveList.sort((a, b) => a.coil_spread_pct - b.coil_spread_pct);
+        stocks = liveList.slice(0, 60);
+        activeTicker = stocks[0].ticker;
+        document.getElementById('priceStatus').textContent = 'Prices: Live (' + data.updated_at + ')';
+        document.getElementById('priceStatus').className = 'pill ok';
+        renderAll();
+      }
+    } catch (e) {
+      // Running locally via file:// or prices.json not generated yet — keep demo data
+    }
+  }
+
+  async function loadPortfolio() {
+    if (db) {
+      const { data, error } = await db.from('paper_trades').select('*').order('created_at', { ascending: false });
+      if (!error && data) { portfolio = data; renderPortfolio(); return; }
+    }
+    const saved = localStorage.getItem('dad_paper_portfolio');
+    portfolio = saved ? JSON.parse(saved) : [];
+    renderPortfolio();
+  }
+
+  function saveLocalPortfolio() {
+    localStorage.setItem('dad_paper_portfolio', JSON.stringify(portfolio));
+  }
+
+  // =========================================================================
+  // 4. BUY ₹1 LAKH WORTH OF SELECTED STOCKS
+  // =========================================================================
+  async function buySelectedStocks() {
+    for (const ticker of selectedTickers) {
+      const st = stocks.find(s => s.ticker === ticker);
+      if (!st) continue;
+      const qty = Math.max(1, Math.floor(100000 / st.ltp));
+      const initialSl = Number((st.ltp * 0.95).toFixed(2));
+      const newTrade = {
+        ticker: st.ticker,
+        name: st.name,
+        buy_price: st.ltp,
+        qty,
+        invested_amount: Number((qty * st.ltp).toFixed(2)),
+        initial_sl: initialSl,
+        current_sl: initialSl,
+        sl_mode: 'INITIAL_5_PCT',
+        status: 'OPEN'
+      };
+
+      if (db) {
+        const { data, error } = await db.from('paper_trades').insert([newTrade]).select();
+        if (!error && data && data[0]) portfolio.unshift(data[0]);
+      } else {
+        newTrade.id = Date.now() + Math.random();
+        portfolio.unshift(newTrade);
+        saveLocalPortfolio();
+      }
+    }
+    clearSelection();
+    renderPortfolio();
+    switchTab('portfolio', document.querySelectorAll('nav.tabs button')[1]);
+  }
+
+  // =========================================================================
+  // 5. 11:00 AM STOP LOSS & TRAILING EMA 100 ENGINE
+  // =========================================================================
+  async function run11AmCheck() {
+    for (const t of portfolio) {
+      if (t.status !== 'OPEN') continue;
+      const st = stocks.find(s => s.ticker === t.ticker);
+      if (!st) continue;
+
+      let updated = false;
+      // If stock gained >= 5% from buy price, breakout is successful -> Trail EMA 100
+      if (t.sl_mode === 'INITIAL_5_PCT' && st.ltp >= t.buy_price * 1.05) {
+        t.sl_mode = 'TRAILING_EMA100';
+        t.current_sl = Math.max(t.current_sl, st.ema100);
+        updated = true;
+      } else if (t.sl_mode === 'TRAILING_EMA100' && st.ema100 > t.current_sl) {
+        t.current_sl = st.ema100;
+        updated = true;
+      }
+
+      // Check Stop Loss hit
+      if (st.ltp <= t.current_sl) {
+        t.status = 'CLOSED';
+        t.exit_price = st.ltp;
+        updated = true;
+      }
+
+      if (updated && db && t.id) {
+        await db.from('paper_trades').update({
+          sl_mode: t.sl_mode,
+          current_sl: t.current_sl,
+          status: t.status,
+          exit_price: t.exit_price || null
+        }).eq('id', t.id);
+      }
+    }
+    if (!db) saveLocalPortfolio();
+    renderPortfolio();
+    alert('11:00 AM Stop Loss & Trailing EMA 100 check complete!');
+  }
+
+  function simulateNextDay() {
+    stocks.forEach(s => {
+      const move = (Math.random() - 0.42) * 0.05; // slight upward drift for demo
+      s.ltp = Number((s.ltp * (1 + move)).toFixed(2));
+      s.ema100 = Number((s.ema100 * (1 + move * 0.25)).toFixed(2));
+    });
+    run11AmCheck();
+    renderWatchlist();
+    drawChart();
+  }
+
+  async function sellTrade(id) {
+    const t = portfolio.find(x => x.id === id);
+    if (!t) return;
+    const st = stocks.find(s => s.ticker === t.ticker);
+    t.status = 'CLOSED';
+    t.exit_price = st ? st.ltp : t.buy_price;
+    if (db) {
+      await db.from('paper_trades').update({ status: 'CLOSED', exit_price: t.exit_price }).eq('id', id);
+    } else {
+      saveLocalPortfolio();
+    }
+    renderPortfolio();
+  }
+
+  // =========================================================================
+  // 6. UI RENDERING
+  // =========================================================================
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (name === 'scanner') drawChart();
+  }
+
+  function toggleSelect(ticker, ev) {
+    ev.stopPropagation();
+    if (selectedTickers.has(ticker)) selectedTickers.delete(ticker);
+    else selectedTickers.add(ticker);
+    renderWatchlist();
+    updateBuyBar();
+  }
+
+  function clearSelection() {
+    selectedTickers.clear();
+    renderWatchlist();
+    updateBuyBar();
+  }
+
+  function updateBuyBar() {
+    const bar = document.getElementById('buyBar');
+    const n = selectedTickers.size;
+    document.getElementById('selCount').textContent = n;
+    document.getElementById('selTotal').textContent = '₹' + (n * 100000).toLocaleString('en-IN');
+    bar.classList.toggle('show', n > 0);
+  }
+
+  function renderWatchlist() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const list = stocks.filter(s =>
+      s.ticker.toLowerCase().includes(q) ||
+      s.name.toLowerCase().includes(q) ||
+      s.sector.toLowerCase().includes(q)
+    );
+    const el = document.getElementById('watchlistContainer');
+    el.innerHTML = list.map(s => {
+      const isSel = selectedTickers.has(s.ticker);
+      const isView = activeTicker === s.ticker;
+      const qty = Math.max(1, Math.floor(100000 / s.ltp));
+      return `
+        <div class="stock-card ${isView ? 'viewing' : ''} ${isSel ? 'selected' : ''}" onclick="selectChart('${s.ticker}')">
+          <div class="stock-top">
+            <span class="ticker">${s.ticker.replace('.NS','')}</span>
+            <span class="price">₹${s.ltp.toLocaleString('en-IN')}</span>
+          </div>
+          <div class="sub">${s.sector} • Coil: <b>${s.coil_spread_pct}%</b> • ₹1L = ${qty} sh</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="badge ${s.chg_pct >= 0 ? 'green' : 'red'}">${s.chg_pct >= 0 ? '+' : ''}${s.chg_pct}%</span>
+            <button class="btn ${isSel ? 'btn-green' : 'btn-outline'}" style="padding:6px 14px;font-size:15px;" onclick="toggleSelect('${s.ticker}', event)">
+              ${isSel ? '✓ Selected' : '+ Select'}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function selectChart(ticker) {
+    activeTicker = ticker;
+    renderWatchlist();
+    drawChart();
+  }
+
+  function drawChart() {
+    const st = stocks.find(s => s.ticker === activeTicker) || stocks[0];
+    if (!st) return;
+    document.getElementById('chartTitle').textContent = st.ticker.replace('.NS', '');
+    document.getElementById('chartSub').textContent = st.sector + ' • EMA Coil Spread: ' + st.coil_spread_pct + '%';
+    document.getElementById('chartLtp').textContent = '₹' + st.ltp.toLocaleString('en-IN');
+    document.getElementById('chartQtyInfo').textContent = '₹1L = ' + Math.max(1, Math.floor(100000 / st.ltp)) + ' shares';
+
+    const canvas = document.getElementById('chartCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Generate clean 40-point coiling visual ending at current LTP
+    const pts = 40;
+    const base = st.ema100;
+    const priceArr = [], e20 = [], e50 = [], e100 = [];
+    for (let i = 0; i < pts; i++) {
+      const t = i / (pts - 1);
+      const wave = Math.sin(i * 0.5) * (1 - t * 0.7) * (st.ltp * 0.03);
+      priceArr.push(base + (st.ltp - base) * t + wave);
+      e20.push(base + (st.ema20 - base) * t);
+      e50.push(base + (st.ema50 - base) * t);
+      e100.push(base * 0.98 + (st.ema100 - base * 0.98) * t);
+    }
+    const sl5 = st.ltp * 0.95;
+    const allVals = [...priceArr, ...e100, sl5];
+    const minV = Math.min(...allVals) * 0.985;
+    const maxV = Math.max(...allVals) * 1.015;
+    const yOf = v => H - 30 - ((v - minV) / (maxV - minV)) * (H - 60);
+    const xOf = i => 30 + (i / (pts - 1)) * (W - 60);
+
+    function plot(arr, color, width, dash = []) {
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash);
+      arr.forEach((v, i) => i === 0 ? ctx.moveTo(xOf(i), yOf(v)) : ctx.lineTo(xOf(i), yOf(v)));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Initial 5% SL line
+    plot([sl5, sl5], '#dc2626', 2, [6, 6]);
+    plot(e100, '#7c3aed', 2.5);
+    plot(e50, '#d97706', 2);
+    plot(e20, '#2563eb', 2);
+    plot(priceArr, '#111827', 3);
+  }
+
+  function renderPortfolio() {
+    const openTrades = portfolio.filter(t => t.status === 'OPEN');
+    document.getElementById('openCount').textContent = openTrades.length;
+
+    let totInv = 0, totCur = 0;
+    const tbody = document.getElementById('portfolioBody');
+    if (portfolio.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:32px;">No paper trades yet. Go to <b>EMA Coiling Stocks</b> and select stocks to buy ₹1 Lakh each.</td></tr>';
+    } else {
+      tbody.innerHTML = portfolio.map(t => {
+        const st = stocks.find(s => s.ticker === t.ticker);
+        const curPrice = t.status === 'CLOSED' ? (t.exit_price || t.buy_price) : (st ? st.ltp : t.buy_price);
+        const inv = t.qty * t.buy_price;
+        const cur = t.qty * curPrice;
+        const pnl = cur - inv;
+        const pct = (pnl / inv) * 100;
+        if (t.status === 'OPEN') { totInv += inv; totCur += cur; }
+
+        const slBadge = t.sl_mode === 'TRAILING_EMA100'
+          ? `<span class="badge blue">EMA 100 Trail: ₹${t.current_sl}</span>`
+          : `<span class="badge amber">Initial 5% SL: ₹${t.current_sl}</span>`;
+
+        return `
+          <tr style="${t.status === 'CLOSED' ? 'opacity:0.65;' : ''}">
+            <td><b>${t.ticker.replace('.NS','')}</b><br><span style="font-size:14px;color:var(--muted)">${t.status}</span></td>
+            <td>${t.qty}</td>
+            <td>₹${t.buy_price.toLocaleString('en-IN')}</td>
+            <td><b>₹${curPrice.toLocaleString('en-IN')}</b></td>
+            <td>${slBadge}</td>
+            <td class="${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}₹${Math.round(pnl).toLocaleString('en-IN')} (${pct.toFixed(1)}%)</td>
+            <td>${t.status === 'OPEN' ? `<button class="btn btn-outline" style="padding:6px 12px;font-size:15px;" onclick="sellTrade(${t.id})">Sell</button>` : 'Closed'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    const totPnl = totCur - totInv;
+    const totPct = totInv > 0 ? (totPnl / totInv) * 100 : 0;
+    document.getElementById('sumInvested').textContent = '₹' + Math.round(totInv).toLocaleString('en-IN');
+    document.getElementById('sumCurrent').textContent = '₹' + Math.round(totCur).toLocaleString('en-IN');
+    const pnlEl = document.getElementById('sumPnl');
+    pnlEl.textContent = `${totPnl >= 0 ? '+' : ''}₹${Math.round(totPnl).toLocaleString('en-IN')} (${totPct.toFixed(1)}%)`;
+    pnlEl.className = 'val ' + (totPnl >= 0 ? 'pos' : 'neg');
+  }
+
+  function renderSectors() {
+    const map = {};
+    stocks.forEach(s => {
+      if (!map[s.sector]) map[s.sector] = { total: 0, strong: 0 };
+      map[s.sector].total++;
+      if (s.ltp > s.ema50) map[s.sector].strong++;
+    });
+    const list = Object.entries(map).map(([name, v]) => ({
+      name, total: v.total, strong: v.strong, pct: Math.round((v.strong / v.total) * 100)
+    })).sort((a, b) => b.pct - a.pct);
+
+    document.getElementById('sectorList').innerHTML = list.map(sec => `
+      <div class="sector-row" onclick="filterBySector('${sec.name}')">
+        <div style="font-weight:800;font-size:19px;">${sec.name}</div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${Math.max(15, sec.pct)}%">${sec.pct}%</div></div>
+        <div style="text-align:right;font-weight:700;color:var(--muted);">${sec.strong}/${sec.total}</div>
+      </div>
+    `).join('');
+  }
+
+  function filterBySector(name) {
+    document.getElementById('searchInput').value = name;
+    renderWatchlist();
+    switchTab('scanner', document.querySelectorAll('nav.tabs button')[0]);
+  }
+
+  function renderAll() {
+    renderWatchlist();
+    drawChart();
+    renderPortfolio();
+    renderSectors();
+  }
+
+  // Boot
+  renderAll();
+  loadPortfolio();
+  loadLivePrices();
+</script>
+</body>
+</html>
