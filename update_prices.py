@@ -7,7 +7,7 @@ import yfinance as yf
 import ALL_SECTORS_List
 
 BATCH_SIZE = 80
-BARS_COUNT = 60
+BARS_COUNT = 180
 OUTPUT_FILE = "prices.json"
 
 # Optional pretty names for sectors from ALL_SECTORS_List.py
